@@ -8,11 +8,203 @@ Este archivo cubre la instalación y ejecución **como script `.py`** (fuera de
 Colab). Si vas a usarlo en Google Colab, las instrucciones están en el
 encabezado de [`main.py`](main.py).
 
+> **¿Instalar en Windows y hacer la actualización diaria?** Ve directo a la
+> [Guía rápida: Windows](#guía-rápida-windows-instalación-y-rutina-diaria).
+
 > **¿Vas a tocar la estructura del código?** El refactor de `main.py` a un
 > paquete por capas ya se hizo — ver [Estructura de archivos](#estructura-de-archivos)
 > abajo. **[HOJA_DE_RUTA.md](HOJA_DE_RUTA.md)** queda como bitácora: cómo se
 > hizo cada paso y con qué trampas nos topamos, por si hace falta repetir el
 > patrón en algo nuevo.
+
+## Guía rápida: Windows (instalación y rutina diaria)
+
+Para quien solo necesita instalarlo en Windows y hacer la actualización
+diaria: correr la numeralia, actualizar el servidor y mandar el reporte por
+correo. El resto de este README es la referencia completa.
+
+- **Parte A** se hace **una sola vez** por computadora.
+- **Parte B** es la **rutina de cada día**.
+
+Todos los comandos se escriben en **PowerShell** (menú Inicio → escribir
+`PowerShell` → abrir). Copia cada bloque tal cual y presiona Enter.
+
+### Parte A — Instalación (una sola vez)
+
+#### A1. Instalar los programas
+
+1. **Python 3.12 o más nuevo**: descárgalo de <https://www.python.org/downloads/>.
+   En la primera pantalla del instalador **marca la casilla
+   "Add python.exe to PATH"** antes de dar clic en *Install Now*.
+2. **Git**: descárgalo de <https://git-scm.com/download/win> e instálalo
+   con las opciones que vienen por defecto.
+3. **GitHub CLI** (para publicar la actualización del servidor):
+   <https://cli.github.com/>. Opciones por defecto.
+
+Cierra y vuelve a abrir PowerShell, y verifica que los tres respondan:
+
+```powershell
+python --version
+git --version
+gh --version
+```
+
+Python debe decir `3.12` o más. Si dice que no encuentra `python`, reinstálalo
+marcando la casilla "Add python.exe to PATH".
+
+#### A2. Descargar el proyecto
+
+```powershell
+cd $HOME\Documents
+git clone https://github.com/IlseFlores/Numeralia.git
+cd Numeralia
+```
+
+El proyecto queda en `Documentos\Numeralia`.
+
+#### A3. Crear el entorno e instalar las dependencias
+
+```powershell
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+python -m playwright install chromium
+```
+
+- El último comando descarga el navegador interno que usa el reporte diario
+  para generar los PDF. Tarda un par de minutos.
+- Si al activar sale un error rojo que menciona **"scripts is disabled on
+  this system"** o **"execution policy"**, corre esto una vez y vuelve a
+  intentar el `Activate.ps1`:
+
+  ```powershell
+  Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+  ```
+
+Cuando el entorno está activo, la línea de PowerShell empieza con **`(venv)`**.
+
+#### A4. Poner los archivos de credenciales
+
+| Archivo | Para qué sirve |
+|---|---|
+| `.env` | Credenciales de Google y las URLs de las hojas de cálculo |
+| `token_gmail.json` | Permiso para mandar el reporte por correo |
+
+> Windows a veces esconde los archivos que empiezan con punto o les agrega
+> `.txt` al guardarlos. Verifica que el nombre sea exactamente `.env`:
+>
+> ```powershell
+> dir -Force .env, token_gmail.json
+> ```
+>
+> Deben aparecer los dos, sin `.txt` al final.
+
+**Nunca subas estos archivos a GitHub ni los compartas**: el proyecto ya
+está configurado para ignorarlos.
+
+#### A5. Iniciar sesión en GitHub
+
+```powershell
+gh auth login
+```
+
+Elige `GitHub.com` → `HTTPS` → `Login with a web browser` y sigue los pasos
+en el navegador. Tu cuenta de GitHub necesita permiso de escritura en el
+repositorio `IlseFlores/Numeralia`; pídeselo a Regina si no lo tienes.
+
+#### A6. Probar que todo funciona
+
+```powershell
+python -m numeralia --help
+```
+
+Si muestra la lista de opciones, la instalación quedó lista.
+
+### Parte B — Rutina diaria
+
+#### B0. Abrir el proyecto (siempre, al empezar)
+
+Abre PowerShell y escribe:
+
+```powershell
+cd $HOME\Documents\Numeralia
+.\venv\Scripts\Activate.ps1
+git pull
+```
+
+- Debe aparecer `(venv)` al inicio de la línea.
+- `git pull` baja los cambios que Regina haya hecho. Si dice
+  `Already up to date.`, no había nada nuevo.
+
+#### B1. Correr la numeralia
+
+```powershell
+python -m numeralia
+```
+
+Tarda unos minutos. Valida y procesa los datos, actualiza las hojas de
+cálculo y al final abre el dashboard local en <http://127.0.0.1:8050>.
+
+Cuando veas el dashboard con los datos de ayer, regresa a PowerShell y
+presiona **Ctrl + C** para cerrarlo.
+
+> Correrla dos veces el mismo día no duplica las cifras, así que no pasa nada
+> si te equivocas y la vuelves a correr.
+
+#### B2. Actualizar el servidor
+
+Publica una versión nueva. Primero revisa cuál fue la última:
+
+```powershell
+gh release list --limit 1
+```
+
+Usa el número siguiente. Por ejemplo, si la última es `v2.5.8`, la nueva es
+`v2.5.9`:
+
+```powershell
+gh release create v2.5.9 --title "data actualizada" --notes "data actualizada"
+```
+
+El tag tiene que llevar la `v` y tres números (`v2.5.9`). Si no, el
+despliegue lo rechaza.
+
+Sigue el avance en <https://github.com/IlseFlores/Numeralia/actions>, en el
+workflow **deploy**. Termina cuando aparece la palomita verde ✅. Después,
+el dashboard del servidor puede tardar unos minutos más en responder,
+porque procesa los datos al arrancar.
+
+#### B3. Mandar el reporte diario por correo
+
+Cuando el dashboard **del servidor** ya muestre los datos de ayer:
+
+```powershell
+python -m numeralia.notificaciones.reporte_diario
+```
+
+Al final aparece uno de estos mensajes:
+
+| Mensaje | Qué significa |
+|---|---|
+| `Reporte enviado. Copia guardada en: ...` | Listo. El PDF también queda en tu carpeta Descargas. |
+| `No se mandó nada — ...` | Ya se había enviado hoy, **o** el servidor todavía no tiene los datos de ayer. Lee el mensaje de arriba; si es lo segundo, espera unos minutos y vuelve a correrlo. |
+
+El reporte nunca se manda dos veces el mismo día, aunque lo corras de nuevo.
+
+### Si algo sale mal
+
+| Error | Solución |
+|---|---|
+| `No module named numeralia` | No está activo el entorno. Corre `.\venv\Scripts\Activate.ps1` (debe aparecer `(venv)`). |
+| `No module named ...` (otro nombre) | Alguien agregó una dependencia. Con `(venv)` activo, corre `pip install -e ".[dev]"`. |
+| `403` o `PERMISSION_DENIED` | El `.env` no está en la carpeta o está incompleto. Revisa el paso A4. |
+| `429 Quota exceeded` | Demasiadas consultas a Google. Espera unos minutos y vuelve a correrlo. |
+| `Executable doesn't exist` al mandar el reporte | Falta el navegador interno. Corre `python -m playwright install chromium`. |
+| El workflow **deploy** sale en rojo ❌ | El servidor regresa solo a la versión anterior, así que nada se rompe. Avísale a Regina. |
+| `git pull` dice que hay conflictos | No borres nada y avísale a Regina. |
+
+Si nada de esto lo resuelve, toma una captura de pantalla de PowerShell
+completo y mándasela a Regina.
 
 ## Requisitos
 
@@ -29,6 +221,7 @@ Desde esta carpeta, crea un entorno virtual e instala los paquetes:
 python3 -m venv venv
 source venv/bin/activate
 pip install -e ".[dev]"
+python -m playwright install chromium   # navegador para los PDF del reporte diario
 ```
 
 En Windows, activa el entorno con `venv\Scripts\activate` en vez del
