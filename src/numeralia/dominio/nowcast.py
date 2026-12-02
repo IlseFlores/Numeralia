@@ -91,7 +91,12 @@ def NowCast(valores: Sequence[Optional[float]], PM: int) -> Optional[int]:
         return None
 
     pp = round_half_up(num / den, 0)
-    pp = round_half_up(pp * (FACTOR_PM10 if PM == 0 else FACTOR_PM25), 0)
+    if PM == 0:     # PM10
+        pp = round_half_up(pp * FACTOR_PM10, 0)
+    elif PM == 1:   # PM2.5
+        pp = round_half_up(pp * FACTOR_PM25, 0)
+    else:
+        raise ValueError(f"PM debe ser 0 (PM10) o 1 (PM2.5); se recibió {PM!r}")
     return int(pp)
 
 

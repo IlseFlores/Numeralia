@@ -262,10 +262,10 @@ def ejecutar_pipeline_ias(ruta_excel: str, spreadsheet=None, hoja_procesada: str
 
     if "PM10" in df.columns:
         df["PM10_NOWCAST"] = (df.groupby("STATION", observed=True, group_keys=False)
-                                .apply(lambda g: serie_nowcast_por_estacion(g, "PM10", 0)))
+                                .apply(lambda g: serie_nowcast_por_estacion(g, "PM10", pm_flag=0)))   # 0 = PM10
     if "PM2.5" in df.columns:
         df["PM2.5_NOWCAST"] = (df.groupby("STATION", observed=True, group_keys=False)
-                                 .apply(lambda g: serie_nowcast_por_estacion(g, "PM2.5", 1)))
+                                 .apply(lambda g: serie_nowcast_por_estacion(g, "PM2.5", pm_flag=1)))  # 1 = PM2.5
 
     for pol, fn, dec in [("PM10", rolling_24h, 0), ("PM2.5", rolling_24h, 0),
                          ("CO",   rolling_8h,  2), ("O3",   rolling_8h,  3)]:
