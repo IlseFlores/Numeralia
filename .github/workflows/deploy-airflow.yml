@@ -95,6 +95,16 @@ jobs:
           scp -i ~/.ssh/id_deploy dags/*.py \
             "$SSH_USER@$SSH_HOST:$REMOTE_PATH/dags/"
 
+      - name: Sesión del servidor contra el registry
+        # Igual que en 'deploy': un login viejo y vencido en el servidor hace
+        # que ghcr responda 'denied'. Se usa el GITHUB_TOKEN de esta corrida.
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | ssh -o BatchMode=yes -i ~/.ssh/id_deploy \
+            "$SSH_USER@$SSH_HOST" "docker login ghcr.io -u '$GHCR_USER' --password-stdin"
+
       - name: Publicar la nueva versión
         run: |
           ssh -o BatchMode=yes -i ~/.ssh/id_deploy "$SSH_USER@$SSH_HOST" bash -s \
@@ -105,8 +115,10 @@ jobs:
           if [ ! -f ../.env ] || [ ! -f ../token_gmail.json ]; then
             echo "Falta $ruta/.env o $ruta/token_gmail.json en el servidor." >&2
             echo "Ese paso es manual, una sola vez (ver README)." >&2
+            docker logout ghcr.io || true
             exit 1
           fi
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
           AIRFLOW_IMAGE="${imagen%:*}" AIRFLOW_IMAGE_TAG="${imagen##*:}" docker compose pull
           AIRFLOW_IMAGE="${imagen%:*}" AIRFLOW_IMAGE_TAG="${imagen##*:}" docker compose up -d
           EOF

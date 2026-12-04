@@ -106,6 +106,19 @@ jobs:
           scp -i ~/.ssh/id_deploy docker-compose.yml \
             "$SSH_USER@$SSH_HOST:$REMOTE_PATH/docker-compose.yml"
 
+      - name: Sesión del servidor contra el registry
+        # Un 'docker login ghcr.io' viejo guardado en el servidor (token
+        # vencido) hace que ghcr responda 'denied' aunque el paquete sea
+        # público. Se reemplaza en cada deploy por el GITHUB_TOKEN de esta
+        # corrida, que siempre es válido; va por stdin para que no quede en
+        # la lista de procesos del servidor.
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | ssh -o BatchMode=yes -i ~/.ssh/id_deploy \
+            "$SSH_USER@$SSH_HOST" "docker login ghcr.io -u '$GHCR_USER' --password-stdin"
+
       - name: Publicar la nueva versión
         run: |
           ssh -o BatchMode=yes -i ~/.ssh/id_deploy "$SSH_USER@$SSH_HOST" bash -s \
@@ -115,8 +128,12 @@ jobs:
           cd "$ruta"
           if ! NUMERALIA_IMAGE_TAG="$etiqueta" docker compose pull numeralia; then
             echo "No se pudo obtener la imagen $imagen:$etiqueta" >&2
+            docker logout ghcr.io || true
             exit 1
           fi
+          # El token de esta corrida caduca al terminar el job: se cierra la
+          # sesión para no dejar otra vez una credencial vencida guardada.
+          docker logout ghcr.io || true
           NUMERALIA_IMAGE_TAG="$etiqueta" docker compose up -d
           EOF
 
